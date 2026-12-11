@@ -208,12 +208,13 @@ public class LoadBalancerDrainingValve extends ValveBase {
                 response.addCookie(sessionCookie);
             }
 
-            // Re-write the URI if it contains a ;jsessionid parameter
             String uri = request.getRequestURI();
+            // Re-write the URI if it contains a ;jsessionid parameter
             String sessionURIParamName = SessionConfig.getSessionUriParamName(request.getContext());
             if (uri.contains(";" + sessionURIParamName + "=")) {
-                uri = uri.replaceFirst(";" + sessionURIParamName + "=[^&?]*", "");
+                uri = uri.replaceFirst(";" + sessionURIParamName + "=[^;/]*", "");
             }
+            uri = collapseLeadingSlashes(uri);
 
             String queryString = request.getQueryString();
 
@@ -228,5 +229,21 @@ public class LoadBalancerDrainingValve extends ValveBase {
         } else {
             getNext().invoke(request, response);
         }
+    }
+
+    /*
+     * Collapse any run of leading / and \ characters to a single /. Browsers treat \ as / so both must be handled
+     * to avoid a protocol relative redirect to a different host.
+     */
+    private static String collapseLeadingSlashes(String uri) {
+        int i = 0;
+        final int len = uri.length();
+        while (i < len && (uri.charAt(i) == '/' || uri.charAt(i) == '\\')) {
+            i++;
+        }
+        if (i == 0 || i == 1 && uri.charAt(0) == '/') {
+            return uri;
+        }
+        return "/" + uri.substring(i);
     }
 }
